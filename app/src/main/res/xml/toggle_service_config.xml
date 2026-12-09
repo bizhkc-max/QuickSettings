@@ -4,6 +4,7 @@
     android:accessibilityEventTypes="typeWindowStateChanged"
     android:accessibilityFeedbackType="feedbackGeneric"
     android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
     android:description="@string/toggle_desc"
     android:packageNames="com.android.systemui"
     android:notificationTimeout="100" />

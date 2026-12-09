@@ -44,6 +44,7 @@ class MainActivity : Activity() {
     // ---------- status checks ----------
     private fun accOn() = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(packageName)
     private fun toggleOn() = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains("ToggleService")
+    private fun batteryOk() = (getSystemService(POWER_SERVICE) as android.os.PowerManager).isIgnoringBatteryOptimizations(packageName)
     private fun writeOn() = Settings.System.canWrite(this)
     private fun dndOn() = (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).isNotificationPolicyAccessGranted
     private fun listenOn() = (Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: "").contains(packageName)
@@ -132,11 +133,12 @@ class MainActivity : Activity() {
         hero.addView(button("Open panel", true) { startActivity(Intent(this, PanelActivity::class.java)) })
         list.addView(hero)
 
-        head("Pull-down gestures", "Needs the accessibility service. Strips are invisible and only react when you drag.")
+        head("Pull-down gestures", "Needs the accessibility service. Drag from the thin lines. The panel fades in under your finger.")
         val g = card()
+        g.addView(tv(if (PanelService.instance != null) "Gesture service: running" else "Gesture service: NOT running. Turn on Accessibility below, and set battery to Unrestricted.", 12.5f, if (PanelService.instance != null) ACCENT else AMBER, true).apply { setPadding(0, 0, 0, dp(6)) })
         switchRow(g, "Top, middle of the screen", "Drag down from the top centre", Guard.flag(this, "top", true)) { Guard.setFlag(this, "top", it); PanelService.instance?.let { s -> s.removeAndApply() } }
         switchRow(g, "Right edge", "Drag left from the right edge", Guard.flag(this, "edge", true)) { Guard.setFlag(this, "edge", it); PanelService.instance?.let { s -> s.removeAndApply() } }
-        switchRow(g, "Show faint handle lines", "Off keeps the strips fully invisible", Guard.flag(this, "faint", false)) { Guard.setFlag(this, "faint", it); PanelService.instance?.let { s -> s.removeAndApply() } }
+        switchRow(g, "Show faint handle lines", "A thin line shows where to drag. Turn off to hide it", Guard.flag(this, "faint", true)) { Guard.setFlag(this, "faint", it); PanelService.instance?.let { s -> s.removeAndApply() } }
         list.addView(g)
 
         head("Permissions", "Do them in order. Each card says exactly where to tap.")
@@ -144,6 +146,10 @@ class MainActivity : Activity() {
             "Draws the panel over other apps for the pull-down gestures, and runs Screenshot and the Power menu. It never reads your screen. Skip it if you only use the tile; the panel still works, and banking apps are not affected at all.",
             "1. Tap the button below.\n2. Open Installed apps (or Downloaded apps).\n3. Tap Glass Panel.\n4. Switch it On and tap Allow.\nIf the switch is greyed out: open App info for Glass Panel, tap the three dots at the top right, tap Allow restricted settings, confirm, then repeat.",
             "Open accessibility settings") { go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        perm("Keep it running", "Recommended", batteryOk(),
+            "Samsung and other phones put apps to sleep, which switches off the gesture service. Setting Unrestricted keeps the gestures working.",
+            "1. Tap the button below and choose Allow.\nIf it does not appear: Settings, Apps, Glass Panel, Battery, Unrestricted. Also remove Glass Panel from Sleeping apps.",
+            "Allow background running") { go(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName"))) }
         perm("Direct switching", "Recommended", toggleOn(),
             "Android does not let any app switch Wi-Fi, Bluetooth, mobile data, flight mode, NFC or hotspot. With this on, tapping those tiles briefly opens Quick Settings, taps the real tile and closes it, so they switch with one tap. This second service can only see the Android Quick Settings shade, never other apps. Some banking apps dislike any accessibility service; if yours does, turn this off and use the long-press page instead.",
             "1. Tap the button below.\n2. Open Installed apps (or Downloaded apps).\n3. Tap Glass Panel toggles.\n4. Switch it On and tap Allow.",

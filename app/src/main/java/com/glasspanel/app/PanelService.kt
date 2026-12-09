@@ -72,7 +72,7 @@ class PanelService : AccessibilityService() {
 
     /** A thin invisible strip. Dragging on it pulls the panel in; the panel fades in under the finger. */
     private fun addStrip(isEdge: Boolean): View {
-        val faint = Guard.flag(this, "faint", false)
+        val faint = Guard.flag(this, "faint", true)
         val root = FrameLayout(this)
         if (faint) {
             val bar = View(this).apply {
@@ -89,7 +89,7 @@ class PanelService : AccessibilityService() {
                 MotionEvent.ACTION_DOWN -> { x0 = ev.rawX; y0 = ev.rawY; started = false; prog = 0f }
                 MotionEvent.ACTION_MOVE -> {
                     val d = if (isEdge) x0 - ev.rawX else ev.rawY - y0
-                    if (!started && d > dp(12)) { started = true; beginDrag() }
+                    if (!started && d > dp(8)) { started = true; beginDrag() }
                     if (started) {
                         prog = (d / span).coerceIn(0f, 1f)
                         panel?.let {
@@ -105,16 +105,16 @@ class PanelService : AccessibilityService() {
             }
             true
         }
-        val lp = if (isEdge) WindowManager.LayoutParams(dp(28), dp(170), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+        val lp = if (isEdge) WindowManager.LayoutParams(dp(36), dp(220), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
             PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
         else {
             val w = (resources.displayMetrics.widthPixels * 0.36f).toInt()
-            WindowManager.LayoutParams(w, dp(22), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            WindowManager.LayoutParams(w, dp(36), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
         }
-        try { wm.addView(root, lp) } catch (_: Exception) {}
+        try { wm.addView(root, lp) } catch (e: Exception) { android.util.Log.e("GlassPanel", "strip", e) }
         return root
     }
 
@@ -138,7 +138,7 @@ class PanelService : AccessibilityService() {
             lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             lp.blurBehindRadius = 40
         }
-        try { wm.addView(frame, lp); panel = frame; panelLp = lp; web = w } catch (_: Exception) { w.destroy() }
+        try { wm.addView(frame, lp); panel = frame; panelLp = lp; web = w } catch (e: Exception) { android.util.Log.e("GlassPanel", "panel", e); w.destroy() }
     }
 
     /** Finger lifted past the threshold: make the panel solid and interactive. */
