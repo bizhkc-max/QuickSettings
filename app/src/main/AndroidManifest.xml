@@ -10,6 +10,8 @@
     <!-- Bluetooth state and earbuds (Nearby devices on Android 12+). -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Makes Glass Panel appear in the Do not disturb access list. -->
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- Optional: Location tile, Wi-Fi details and Phone tiles. -->
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.READ_PHONE_STATE" />

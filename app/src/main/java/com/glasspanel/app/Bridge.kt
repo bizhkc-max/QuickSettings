@@ -181,6 +181,7 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
             "torch" -> if (!TorchState.set(ctx, on)) toast("This phone has no torch available.")
             "sound" -> toggleRinger()
             "dnd" -> toggleDnd(on)
+            "bluetooth" -> toggleBluetooth(on)
             "portrait" -> {
                 if (!canWrite()) { needWrite(); return }
                 Settings.System.putInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 0 else 1)
@@ -219,6 +220,18 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
         }
     }
 
+    @Suppress("DEPRECATION")
+    private fun toggleBluetooth(on: Boolean) {
+        val ok = try {
+            val a = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
+            if (a == null) false else if (on) a.enable() else a.disable()
+        } catch (_: Exception) { false }
+        if (!ok) {
+            toast("Android does not let apps switch Bluetooth. Opening the Bluetooth page.")
+            start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+        }
+    }
+
     private fun toggleDnd(on: Boolean) {
         val n = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         if (!n.isNotificationPolicyAccessGranted) {
@@ -244,7 +257,7 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
             "alarm" -> start(Intent(AlarmClock.ACTION_SHOW_ALARMS))
             "search", "songsearch" -> app("com.google.android.googlequicksearchbox") || start(Intent(Intent.ACTION_WEB_SEARCH))
             "lens" -> app("com.google.ar.lens", "com.google.android.googlequicksearchbox")
-            "qr" -> app("com.google.ar.lens") || start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA))
+            "qr" -> start(Intent(MediaStore.INTENT_ACTION_STILL_IMAGE_CAMERA)) || app("com.google.ar.lens")
             "chat" -> app("com.openai.chatgpt")
             "interp" -> app("com.google.android.apps.translate")
             "note" -> app("com.google.android.keep", "com.samsung.android.app.notes")

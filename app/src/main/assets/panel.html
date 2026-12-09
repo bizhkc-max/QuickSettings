@@ -659,7 +659,12 @@ scrim.addEventListener("click",closePanel);
 $("#bEdit").addEventListener("click",()=>setEdit(true));
 $("#bDone").addEventListener("click",()=>{setEdit(false);save()});
 $("#bPower").addEventListener("click",()=>{if(NATIVE)nat("act","power",true);else toast("Power menu opens here through the accessibility service (prototype only).")});
-$("#bSet").addEventListener("click",()=>showSheet("shSet"));
+(()=>{const b=$("#bSet");let t=null,fired=false;
+  if(NATIVE){b.setAttribute("aria-label","Android settings. Hold for panel settings.");
+    b.addEventListener("pointerdown",()=>{fired=false;t=setTimeout(()=>{fired=true;showSheet("shSet")},550)});
+    ["pointerup","pointercancel","pointerleave"].forEach(ev=>b.addEventListener(ev,()=>clearTimeout(t)));}
+  b.addEventListener("click",()=>{if(NATIVE){if(!fired)nat("act","settings",true);return}showSheet("shSet")});
+})();
 $("#bPS").addEventListener("click",()=>showSheet("shSet"));
 $("#bAdd").addEventListener("click",()=>showSheet("shAdd"));
 $("#bGrp").addEventListener("click",()=>{const g=newGroup(curPage);sel=g.id;save();render();toast("Group added to page "+(curPage+1)+". Select a button, then tap Put in group.");setTimeout(()=>{const sc=$("#pscroll");sc.scrollTop=sc.scrollHeight},60)});
