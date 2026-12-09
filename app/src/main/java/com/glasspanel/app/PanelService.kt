@@ -16,7 +16,7 @@ import android.webkit.WebView
 import android.widget.FrameLayout
 
 class PanelService : AccessibilityService() {
-    companion object { @Volatile var instance: PanelService? = null }
+    companion object { @Volatile var instance: PanelService? = null; @Volatile var fgPkg: String? = null }
 
     private lateinit var wm: WindowManager
     private var edge: View? = null
@@ -46,6 +46,7 @@ class PanelService : AccessibilityService() {
         // Ignore our own windows, the system shade and keyboards so they cannot hide the true foreground app.
         if (pkg == packageName || pkg == "com.android.systemui" || pkg in imePackages()) return
         fg = pkg
+        fgPkg = pkg
         apply()
     }
 

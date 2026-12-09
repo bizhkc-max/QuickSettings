@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only ever sees the System UI package (the Quick Settings shade). No other app is visible to this service. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:canRetrieveWindowContent="true"
+    android:description="@string/toggle_desc"
+    android:packageNames="com.android.systemui"
+    android:notificationTimeout="100" />

@@ -70,6 +70,20 @@
                 android:resource="@xml/accessibility_service_config" />
         </service>
 
+        <!-- Optional: taps the system Quick Settings tiles for you. Sees System UI only. -->
+        <service
+            android:name=".ToggleService"
+            android:exported="false"
+            android:label="Glass Panel toggles"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/toggle_service_config" />
+        </service>
+
         <!-- Lets the media card show the real song. Reads media sessions only. -->
         <service
             android:name=".MediaListener"

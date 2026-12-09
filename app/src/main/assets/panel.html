@@ -285,7 +285,7 @@ input[type=range]:focus-visible{outline:2px solid var(--accent);outline-offset:2
 "use strict";
 const NATIVE=typeof AndroidBridge!=="undefined";
 if(NATIVE)document.documentElement.classList.add("native");
-const nat=(fn,...a)=>{try{const r=AndroidBridge[fn](...a);if(fn==="act"&&window.refreshState)setTimeout(window.refreshState,700);return r}catch(e){return false}};
+const nat=(fn,...a)=>{try{const r=AndroidBridge[fn](...a);if(fn==="act"&&window.refreshState){setTimeout(window.refreshState,700);setTimeout(window.refreshState,2600)}return r}catch(e){return false}};
 /* ---------- icons ---------- */
 const I={
 bluetooth:["M7 7l10 10-5 4V3l5 4L7 17"],

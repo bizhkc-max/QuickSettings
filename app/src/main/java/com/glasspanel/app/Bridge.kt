@@ -200,8 +200,17 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
             "media" -> start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "media_next" -> media(KeyEvent.KEYCODE_MEDIA_NEXT)
             "media_prev" -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
-            else -> if (!launch(id)) toast("Could not open that on this phone.")
+            else -> if (!viaShade(id) && !launch(id)) toast("Could not open that on this phone.")
         }
+    }
+
+    /** Switches the tile for real through the optional Quick Settings helper service. */
+    private fun viaShade(id: String): Boolean {
+        val labels = ToggleService.labelsFor(id) ?: return false
+        val t = ToggleService.instance ?: return false
+        onClose()
+        ui.postDelayed({ if (!t.toggle(labels)) launch(id) }, 200)
+        return true
     }
 
     @JavascriptInterface
@@ -226,8 +235,8 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
             val a = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
             if (a == null) false else if (on) a.enable() else a.disable()
         } catch (_: Exception) { false }
-        if (!ok) {
-            toast("Android does not let apps switch Bluetooth. Opening the Bluetooth page.")
+        if (!ok && !viaShade("bluetooth")) {
+            toast("Android does not let apps switch Bluetooth. Turn on \"Direct switching\" in Glass Panel, or use this page.")
             start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
         }
     }
