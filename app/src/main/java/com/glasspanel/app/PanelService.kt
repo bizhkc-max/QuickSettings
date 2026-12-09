@@ -1,6 +1,7 @@
 package com.glasspanel.app
 
 import android.accessibilityservice.AccessibilityService
+import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -18,10 +19,13 @@ class PanelService : AccessibilityService() {
     companion object { @Volatile var instance: PanelService? = null }
 
     private lateinit var wm: WindowManager
-    private var handle: View? = null
+    private var edge: View? = null
+    private var top: View? = null
     private var panel: PanelFrame? = null
+    private var panelLp: WindowManager.LayoutParams? = null
     private var web: WebView? = null
     private var fg: String? = null
+    private var dragging = false
 
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
 
@@ -45,54 +49,87 @@ class PanelService : AccessibilityService() {
         apply()
     }
 
-    /** Called when the foreground app or the pause switch changes. */
-    fun apply() {
-        val blocked = Guard.isPaused(this) || Guard.isFinance(this, fg)
-        if (blocked) { hidePanel(); removeHandle() } else addHandle()
+    override fun onConfigurationChanged(c: Configuration) {
+        super.onConfigurationChanged(c)
+        removeStrips(); apply()
     }
 
-    private fun addHandle() {
-        if (handle != null) return
-        val v = View(this)
-        val pill = GradientDrawable().apply {
-            setColor(0x66FFFFFF); cornerRadius = dp(3).toFloat()
+    /** Called when the foreground app, the pause switch or a gesture setting changes. */
+    fun apply() {
+        if (!::wm.isInitialized) return
+        val blocked = Guard.isPaused(this) || Guard.isFinance(this, fg)
+        if (blocked) { hidePanel(); removeStrips(); return }
+        if (Guard.flag(this, "edge", true)) { if (edge == null) edge = addStrip(true) } else { edge?.let { rm(it) }; edge = null }
+        if (Guard.flag(this, "top", true)) { if (top == null) top = addStrip(false) } else { top?.let { rm(it) }; top = null }
+    }
+
+    /** Rebuilds the strips after a gesture setting changed. */
+    fun removeAndApply() { removeStrips(); apply() }
+
+    private fun rm(v: View) { try { wm.removeView(v) } catch (_: Exception) {} }
+    private fun removeStrips() { edge?.let { rm(it) }; top?.let { rm(it) }; edge = null; top = null }
+
+    /** A thin invisible strip. Dragging on it pulls the panel in; the panel fades in under the finger. */
+    private fun addStrip(isEdge: Boolean): View {
+        val faint = Guard.flag(this, "faint", false)
+        val root = FrameLayout(this)
+        if (faint) {
+            val bar = View(this).apply {
+                background = GradientDrawable().apply { setColor(0x55FFFFFF); cornerRadius = dp(3).toFloat() }
+            }
+            val lp = if (isEdge) FrameLayout.LayoutParams(dp(4), dp(90), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(2) }
+            else FrameLayout.LayoutParams(dp(70), dp(4), Gravity.TOP or Gravity.CENTER_HORIZONTAL).apply { topMargin = dp(2) }
+            root.addView(bar, lp)
         }
-        val inner = FrameLayout(this)
-        val bar = View(this).apply { background = pill }
-        inner.addView(bar, FrameLayout.LayoutParams(dp(4), dp(90), Gravity.END or Gravity.CENTER_VERTICAL).apply { marginEnd = dp(2) })
-        var x0 = 0f; var y0 = 0f; var done = false
-        inner.setOnTouchListener { _, ev ->
+        var x0 = 0f; var y0 = 0f; var started = false; var prog = 0f
+        val span = dp(180).toFloat()
+        root.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { x0 = ev.rawX; y0 = ev.rawY; done = false }
-                MotionEvent.ACTION_MOVE -> if (!done && ((x0 - ev.rawX) > dp(40) || (ev.rawY - y0) > dp(40))) { done = true; showPanel() }
+                MotionEvent.ACTION_DOWN -> { x0 = ev.rawX; y0 = ev.rawY; started = false; prog = 0f }
+                MotionEvent.ACTION_MOVE -> {
+                    val d = if (isEdge) x0 - ev.rawX else ev.rawY - y0
+                    if (!started && d > dp(12)) { started = true; beginDrag() }
+                    if (started) {
+                        prog = (d / span).coerceIn(0f, 1f)
+                        panel?.let {
+                            it.alpha = prog
+                            if (isEdge) it.translationX = (1f - prog) * dp(60) else it.translationY = -(1f - prog) * dp(60)
+                        }
+                    }
+                }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                    if (started) { if (prog >= 0.3f && ev.actionMasked == MotionEvent.ACTION_UP) settle() else hidePanel() }
+                    started = false
+                }
             }
             true
         }
-        val lp = WindowManager.LayoutParams(
-            dp(28), dp(170), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
-                WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS, PixelFormat.TRANSLUCENT
-        ).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
-        try { wm.addView(inner, lp); handle = inner } catch (_: Exception) {}
-        v.visibility = View.GONE
+        val lp = if (isEdge) WindowManager.LayoutParams(dp(28), dp(170), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+            WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+            PixelFormat.TRANSLUCENT).apply { gravity = Gravity.END or Gravity.CENTER_VERTICAL }
+        else {
+            val w = (resources.displayMetrics.widthPixels * 0.36f).toInt()
+            WindowManager.LayoutParams(w, dp(22), WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
+                PixelFormat.TRANSLUCENT).apply { gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL }
+        }
+        try { wm.addView(root, lp) } catch (_: Exception) {}
+        return root
     }
 
-    private fun removeHandle() {
-        handle?.let { try { wm.removeView(it) } catch (_: Exception) {} }
-        handle = null
-    }
-
-    fun showPanel() {
+    /** Adds the panel invisibly at the start of a drag. It ignores touches until released. */
+    private fun beginDrag() {
         if (panel != null) return
         if (Guard.isPaused(this) || Guard.isFinance(this, fg)) return
         val frame = PanelFrame()
-        val bridge = Bridge(this) { hidePanel() }
-        val w = PanelWeb.create(this, bridge)
+        frame.alpha = 0f
+        val w = PanelWeb.create(this, Bridge(this) { hidePanel() })
         frame.addView(w, FrameLayout.LayoutParams(-1, -1))
         val lp = WindowManager.LayoutParams(
             -1, -1, WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
             WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL, PixelFormat.TRANSLUCENT
+                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE, PixelFormat.TRANSLUCENT
         )
         lp.softInputMode = WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
         if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
@@ -100,13 +137,23 @@ class PanelService : AccessibilityService() {
             lp.flags = lp.flags or WindowManager.LayoutParams.FLAG_BLUR_BEHIND
             lp.blurBehindRadius = 40
         }
-        try { wm.addView(frame, lp); panel = frame; web = w; frame.requestFocus() } catch (_: Exception) { w.destroy() }
+        try { wm.addView(frame, lp); panel = frame; panelLp = lp; web = w } catch (_: Exception) { w.destroy() }
+    }
+
+    /** Finger lifted past the threshold: make the panel solid and interactive. */
+    private fun settle() {
+        val f = panel ?: return
+        val lp = panelLp ?: return
+        f.animate().alpha(1f).translationX(0f).translationY(0f).setDuration(140).start()
+        lp.flags = lp.flags and WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE.inv() and WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE.inv()
+        try { wm.updateViewLayout(f, lp); f.requestFocus() } catch (_: Exception) {}
+        web?.evaluateJavascript("window.refreshState&&refreshState()", null)
     }
 
     fun hidePanel() {
         panel?.let { try { wm.removeView(it) } catch (_: Exception) {} }
         web?.let { it.removeAllViews(); it.destroy() }
-        panel = null; web = null
+        panel = null; web = null; panelLp = null
     }
 
     private inner class PanelFrame : FrameLayout(this@PanelService) {
@@ -123,7 +170,7 @@ class PanelService : AccessibilityService() {
     override fun onInterrupt() { hidePanel() }
 
     override fun onUnbind(intent: android.content.Intent?): Boolean {
-        hidePanel(); removeHandle(); instance = null
+        hidePanel(); removeStrips(); instance = null
         return super.onUnbind(intent)
     }
 }

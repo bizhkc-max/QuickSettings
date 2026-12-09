@@ -38,6 +38,9 @@ object Guard {
     fun isPaused(c: Context) = sp(c).getBoolean("paused", false)
     fun setPaused(c: Context, v: Boolean) { sp(c).edit().putBoolean("paused", v).apply() }
 
+    fun flag(c: Context, k: String, def: Boolean) = sp(c).getBoolean(k, def)
+    fun setFlag(c: Context, k: String, v: Boolean) { sp(c).edit().putBoolean(k, v).apply() }
+
     fun extra(c: Context): String = sp(c).getString("extra", "") ?: ""
     fun setExtra(c: Context, v: String) { sp(c).edit().putString("extra", v).apply() }
 
