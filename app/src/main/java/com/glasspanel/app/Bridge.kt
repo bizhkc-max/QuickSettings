@@ -182,6 +182,7 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
             "sound" -> toggleRinger()
             "dnd" -> toggleDnd(on)
             "bluetooth" -> toggleBluetooth(on)
+            "wifi" -> toggleWifi(on)
             "portrait" -> {
                 if (!canWrite()) { needWrite(); return }
                 Settings.System.putInt(ctx.contentResolver, Settings.System.ACCELEROMETER_ROTATION, if (on) 0 else 1)
@@ -226,6 +227,17 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
         } catch (_: Exception) {
             toast("Allow Do not disturb access to change the sound mode.")
             start(Intent(Settings.ACTION_NOTIFICATION_POLICY_ACCESS_SETTINGS))
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun toggleWifi(on: Boolean) {
+        val ok = try {
+            (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setWifiEnabled(on)
+        } catch (_: Exception) { false }
+        if (!ok && !viaShade("wifi")) {
+            toast("Opening the Wi\u2011Fi page. Turn on Direct switching in Glass Panel for one-tap switching.")
+            onClose(); page("wifi")
         }
     }
 

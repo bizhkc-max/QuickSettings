@@ -5,6 +5,10 @@
     <uses-permission android:name="android.permission.WRITE_SETTINGS" />
     <!-- Reads Wi-Fi / NFC / network state for the tile colours. -->
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <!-- With these, an app that targets an older Android level may still switch Wi-Fi and Bluetooth itself. -->
+    <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
+    <uses-permission android:name="android.permission.BLUETOOTH" />
+    <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <uses-permission android:name="android.permission.NFC" />
     <!-- Bluetooth state and earbuds (Nearby devices on Android 12+). -->
