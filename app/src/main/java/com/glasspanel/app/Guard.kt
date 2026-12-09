@@ -41,6 +41,14 @@ object Guard {
     fun flag(c: Context, k: String, def: Boolean) = sp(c).getBoolean(k, def)
     fun setFlag(c: Context, k: String, v: Boolean) { sp(c).edit().putBoolean(k, v).apply() }
 
+    fun diag(c: Context, line: String) {
+        val old = sp(c).getString("diag", "") ?: ""
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())
+        val all = (old.split("\n").filter { it.isNotBlank() } + "$t $line").takeLast(8)
+        sp(c).edit().putString("diag", all.joinToString("\n")).apply()
+    }
+    fun getDiag(c: Context): String = sp(c).getString("diag", "") ?: ""
+
     fun extra(c: Context): String = sp(c).getString("extra", "") ?: ""
     fun setExtra(c: Context, v: String) { sp(c).edit().putString("extra", v).apply() }
 

@@ -1,7 +1,9 @@
 package com.glasspanel.app
 
 import android.accessibilityservice.AccessibilityService
+import android.accessibilityservice.GestureDescription
 import android.graphics.Bitmap
+import android.graphics.Path
 import android.graphics.PixelFormat
 import android.os.Build
 import android.view.Display
@@ -58,25 +60,121 @@ class ToggleService : AccessibilityService() {
     }
 
     private val h = Handler(Looper.getMainLooper())
+    private var coverView: ImageView? = null
 
     override fun onServiceConnected() { instance = this }
     override fun onAccessibilityEvent(e: AccessibilityEvent?) {}
     override fun onInterrupt() {}
     override fun onUnbind(intent: android.content.Intent?): Boolean { instance = null; return super.onUnbind(intent) }
 
-    /** Returns false when it cannot even start, so the caller can open the Settings page instead. */
-    fun toggle(labels: List<String>): Boolean {
-        if (Guard.isFinance(this, PanelService.fgPkg)) return false
+    private fun log(m: String) { Guard.diag(this, m) }
+
+    /**
+     * Switches a tile for real. Plan A: open Quick Settings and tap the tile (expanding or paging if needed).
+     * Plan B: open the tile's own Settings page and tap its switch. A picture of the screen covers all of it.
+     * Returns false when it cannot even start, so the caller can open the page instead.
+     */
+    fun toggle(id: String, labels: List<String>, openPage: () -> Unit): Boolean {
+        if (Guard.isFinance(this, PanelService.fgPkg)) { log("$id: skipped, a banking app is in front"); return false }
         cover {
-            if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) { uncover(0) } else attempt(labels, 0)
+            if (!performGlobalAction(GLOBAL_ACTION_QUICK_SETTINGS)) {
+                log("$id: Quick Settings could not be opened, trying the page")
+                planB(id, labels, openPage)
+            } else planA(id, labels, openPage, 0)
         }
         return true
     }
 
-    // A picture of the current screen is shown on top while Quick Settings opens, taps and closes,
-    // so the shade is not visible and the switch feels instant. The picture is never saved or sent anywhere.
-    private var coverView: ImageView? = null
+    private fun planA(id: String, labels: List<String>, openPage: () -> Unit, n: Int) {
+        h.postDelayed({
+            val root = rootInActiveWindow
+            val pkg = root?.packageName?.toString()
+            if (root != null && pkg == "com.android.systemui") {
+                if (clickLabel(root, labels)) {
+                    log("$id: tapped in Quick Settings (try ${n + 1})")
+                    h.postDelayed({ close(); uncover(550) }, 450)
+                    return@postDelayed
+                }
+            }
+            when (n) {
+                1 -> swipe(0.5f, 0.22f, 0.5f, 0.75f)      // expand the shade fully
+                3 -> swipe(0.85f, 0.45f, 0.15f, 0.45f)    // next page of tiles
+            }
+            if (n < 5) planA(id, labels, openPage, n + 1)
+            else {
+                log("$id: not found in Quick Settings (window: $pkg), trying the page")
+                close()
+                h.postDelayed({ planB(id, labels, openPage) }, 500)
+            }
+        }, if (n == 0) 800L else 450L)
+    }
 
+    private fun planB(id: String, labels: List<String>, openPage: () -> Unit) {
+        try { openPage() } catch (e: Exception) { log("$id: page failed ${e.javaClass.simpleName}"); uncover(0); return }
+        fun step(n: Int) {
+            h.postDelayed({
+                val root = rootInActiveWindow
+                val pkg = root?.packageName?.toString()
+                if (root != null && pkg == "com.android.settings") {
+                    if (clickLabel(root, labels) || clickFirstSwitch(root)) {
+                        log("$id: tapped on the Settings page (try ${n + 1})")
+                        h.postDelayed({ performGlobalAction(GLOBAL_ACTION_BACK); uncover(500) }, 500)
+                        return@postDelayed
+                    }
+                }
+                if (n < 5) step(n + 1)
+                else {
+                    log("$id: nothing to tap on the page (window: $pkg)")
+                    uncover(0)
+                    Toast.makeText(this, "Could not switch that automatically. The page is open for you.", Toast.LENGTH_LONG).show()
+                }
+            }, if (n == 0) 1000L else 500L)
+        }
+        step(0)
+    }
+
+    private fun swipe(x1: Float, y1: Float, x2: Float, y2: Float) {
+        try {
+            val m = resources.displayMetrics
+            val path = Path().apply { moveTo(m.widthPixels * x1, m.heightPixels * y1); lineTo(m.widthPixels * x2, m.heightPixels * y2) }
+            dispatchGesture(GestureDescription.Builder().addStroke(GestureDescription.StrokeDescription(path, 0, 260)).build(), null, null)
+        } catch (_: Exception) { }
+    }
+
+    private fun clickLabel(root: AccessibilityNodeInfo, labels: List<String>): Boolean {
+        for (l in labels) {
+            val nodes = root.findAccessibilityNodeInfosByText(l) ?: continue
+            for (n in nodes) {
+                var x: AccessibilityNodeInfo? = n
+                while (x != null && !x.isClickable) x = x.parent
+                if (x != null && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            }
+        }
+        return false
+    }
+
+    private fun clickFirstSwitch(root: AccessibilityNodeInfo): Boolean {
+        fun walk(n: AccessibilityNodeInfo?): Boolean {
+            if (n == null) return false
+            val cls = n.className?.toString() ?: ""
+            if (cls.contains("Switch") || cls.contains("Toggle")) {
+                var x: AccessibilityNodeInfo? = n
+                while (x != null && !x.isClickable) x = x.parent
+                if (x != null && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
+            }
+            for (i in 0 until n.childCount) if (walk(n.getChild(i))) return true
+            return false
+        }
+        return walk(root)
+    }
+
+    private fun close() {
+        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
+        else performGlobalAction(GLOBAL_ACTION_BACK)
+    }
+
+    // A picture of the current screen is shown on top while this happens, so the shade and pages are not visible.
+    // The picture is never saved or sent anywhere.
     private fun cover(then: () -> Unit) {
         if (Build.VERSION.SDK_INT < 30) { then(); return }
         var done = false
@@ -92,9 +190,9 @@ class ToggleService : AccessibilityService() {
                     } catch (_: Exception) { }
                     go()
                 }
-                override fun onFailure(errorCode: Int) { go() }
+                override fun onFailure(errorCode: Int) { log("cover: screenshot failed ($errorCode)"); go() }
             })
-        } catch (_: Exception) { go() }
+        } catch (e: Exception) { log("cover: ${e.javaClass.simpleName}"); go() }
         h.postDelayed({ go() }, 1200)
     }
 
@@ -108,7 +206,7 @@ class ToggleService : AccessibilityService() {
                 PixelFormat.OPAQUE)
             if (Build.VERSION.SDK_INT >= 28) lp.layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             wm.addView(v, lp); coverView = v
-            h.postDelayed({ uncover(0) }, 6000)
+            h.postDelayed({ uncover(0) }, 9000)
         } catch (_: Exception) { }
     }
 
@@ -117,36 +215,5 @@ class ToggleService : AccessibilityService() {
             coverView?.let { try { (getSystemService(WINDOW_SERVICE) as WindowManager).removeView(it) } catch (_: Exception) {} }
             coverView = null
         }, delay)
-    }
-
-    private fun attempt(labels: List<String>, n: Int) {
-        h.postDelayed({
-            val root = rootInActiveWindow
-            if (root != null && root.packageName == "com.android.systemui" && clickLabel(root, labels)) {
-                h.postDelayed({ close(); uncover(550) }, 450)
-            } else if (n < 4) {
-                attempt(labels, n + 1)
-            } else {
-                close(); uncover(550)
-                Toast.makeText(this, "Could not find that tile in Quick Settings. Long-press the tile to open its page.", Toast.LENGTH_LONG).show()
-            }
-        }, if (n == 0) 800L else 450L)
-    }
-
-    private fun clickLabel(root: AccessibilityNodeInfo, labels: List<String>): Boolean {
-        for (l in labels) {
-            val nodes = root.findAccessibilityNodeInfosByText(l) ?: continue
-            for (n in nodes) {
-                var x: AccessibilityNodeInfo? = n
-                while (x != null && !x.isClickable) x = x.parent
-                if (x != null && x.performAction(AccessibilityNodeInfo.ACTION_CLICK)) return true
-            }
-        }
-        return false
-    }
-
-    private fun close() {
-        if (Build.VERSION.SDK_INT >= 31) performGlobalAction(GLOBAL_ACTION_DISMISS_NOTIFICATION_SHADE)
-        else performGlobalAction(GLOBAL_ACTION_BACK)
     }
 }

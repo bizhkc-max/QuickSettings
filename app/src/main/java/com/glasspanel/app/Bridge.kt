@@ -207,10 +207,11 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
 
     /** Switches the tile for real through the optional Quick Settings helper service. */
     private fun viaShade(id: String): Boolean {
-        val labels = ToggleService.labelsFor(id) ?: return false
-        val t = ToggleService.instance ?: return false
+        val labels = ToggleService.labelsFor(id)
+        val t = ToggleService.instance
+        if (labels == null || t == null) { Guard.diag(ctx, "$id: Direct switching is ${if (t == null) "OFF" else "missing a label"}"); return false }
         onClose()
-        ui.postDelayed({ if (!t.toggle(labels)) launch(id) }, 200)
+        ui.postDelayed({ if (!t.toggle(id, labels) { page(id) }) page(id) }, 200)
         return true
     }
 
@@ -234,7 +235,8 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
     private fun toggleWifi(on: Boolean) {
         val ok = try {
             (ctx.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager).setWifiEnabled(on)
-        } catch (_: Exception) { false }
+        } catch (e: Exception) { false }
+        Guard.diag(ctx, "wifi direct set($on) -> $ok")
         if (!ok && !viaShade("wifi")) {
             toast("Opening the Wi\u2011Fi page. Turn on Direct switching in Glass Panel for one-tap switching.")
             onClose(); page("wifi")
@@ -246,7 +248,8 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
         val ok = try {
             val a = (ctx.getSystemService(Context.BLUETOOTH_SERVICE) as BluetoothManager).adapter
             if (a == null) false else if (on) a.enable() else a.disable()
-        } catch (_: Exception) { false }
+        } catch (e: Exception) { false }
+        Guard.diag(ctx, "bluetooth direct set($on) -> $ok")
         if (!ok && !viaShade("bluetooth")) {
             toast("Android does not let apps switch Bluetooth. Turn on \"Direct switching\" in Glass Panel, or use this page.")
             start(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))

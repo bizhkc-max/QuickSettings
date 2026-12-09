@@ -2,5 +2,5 @@
 <resources>
     <string name="app_name">Glass Panel</string>
     <string name="a11y_desc">Shows the Glass Panel quick settings over other apps when you swipe from the edge handle, and runs actions you pick, such as screenshot or the power menu. It never reads what is on your screen and switches itself off inside banking and payment apps.</string>
-    <string name="toggle_desc">Lets Glass Panel switch Wi-Fi, Bluetooth, mobile data, flight mode and similar tiles by opening Quick Settings and tapping the tile for you. It can only see the Android system Quick Settings, never other apps.</string>
+    <string name="toggle_desc">Lets Glass Panel switch Wi-Fi, Bluetooth, mobile data, flight mode and similar tiles by opening Quick Settings and tapping the tile for you. It can only see the Android system Quick Settings and the Settings app, never other apps.</string>
 </resources>

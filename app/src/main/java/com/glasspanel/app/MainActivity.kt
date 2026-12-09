@@ -154,6 +154,11 @@ class MainActivity : Activity() {
             "Android does not let any app switch Wi-Fi, Bluetooth, mobile data, flight mode, NFC or hotspot. With this on, tapping those tiles briefly opens Quick Settings, taps the real tile and closes it, so they switch with one tap. This second service can only see the Android Quick Settings shade, never other apps. Some banking apps dislike any accessibility service; if yours does, turn this off and use the long-press page instead.",
             "1. Tap the button below.\n2. Open Installed apps (or Downloaded apps).\n3. Tap Glass Panel toggles.\n4. Switch it On and tap Allow.",
             "Open accessibility settings") { go(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }
+        val dg = card()
+        dg.addView(tv(if (ToggleService.instance != null) "Direct switching: running" else "Direct switching: NOT running (turn on \"Glass Panel toggles\" in Accessibility)", 12.5f, if (ToggleService.instance != null) ACCENT else AMBER, true))
+        dg.addView(tv("Last switching attempts. Send me this text if a tile does not switch:", 11.5f, 0xAAFFFFFF.toInt()).apply { setPadding(0, dp(6), 0, dp(4)) })
+        dg.addView(tv(Guard.getDiag(this).ifBlank { "(nothing yet)" }, 11f, 0xFFB9F5CB.toInt()).apply { setTextIsSelectable(true) })
+        list.addView(dg)
         perm("Modify system settings", "Needed for brightness", writeOn(),
             "Lets the brightness slider and Portrait lock change the phone settings.",
             "1. Tap the button below.\n2. Switch on Allow modifying system settings.\n3. Press back.",
