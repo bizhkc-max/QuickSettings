@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Brightness, auto-rotate: the user grants this in Settings. -->
+    <uses-permission android:name="android.permission.WRITE_SETTINGS" />
+    <!-- Reads Wi-Fi / NFC / network state for the tile colours. -->
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.NFC" />
+    <!-- Bluetooth state and earbuds (Nearby devices on Android 12+). -->
+    <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+
+    <queries>
+        <package android:name="com.openai.chatgpt" />
+        <package android:name="com.google.android.apps.translate" />
+        <package android:name="com.google.ar.lens" />
+        <package android:name="com.google.android.keep" />
+        <package android:name="com.google.android.googlequicksearchbox" />
+        <package android:name="com.google.android.apps.accessibility.soundamplifier" />
+        <package android:name="com.google.audio.hearing.visualization.accessibility.scribe" />
+        <package android:name="com.google.android.apps.fitness" />
+        <package android:name="com.samsung.knox.securefolder" />
+        <package android:name="com.microsoft.appmanager" />
+        <package android:name="com.sec.android.desktopmode.uiservice" />
+        <package android:name="com.samsung.android.oneconnect" />
+        <package android:name="com.sec.android.app.shealth" />
+        <package android:name="com.samsung.android.app.notes" />
+    </queries>
+
+    <application
+        android:allowBackup="false"
+        android:icon="@drawable/ic_launcher"
+        android:label="@string/app_name"
+        android:theme="@android:style/Theme.DeviceDefault.NoActionBar">
+
+        <activity
+            android:name=".MainActivity"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+
+        <!-- The panel as a normal translucent screen. Needs no overlay and no accessibility service. -->
+        <activity
+            android:name=".PanelActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:launchMode="singleTask"
+            android:taskAffinity=""
+            android:theme="@style/PanelTheme" />
+
+        <service
+            android:name=".PanelService"
+            android:exported="false"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.accessibilityservice"
+                android:resource="@xml/accessibility_service_config" />
+        </service>
+
+        <!-- Quick Settings tile that opens the panel without any overlay. -->
+        <service
+            android:name=".PanelTile"
+            android:exported="true"
+            android:icon="@drawable/ic_launcher"
+            android:label="@string/app_name"
+            android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
+            <intent-filter>
+                <action android:name="android.service.quicksettings.action.QS_TILE" />
+            </intent-filter>
+        </service>
+    </application>
+</manifest>
