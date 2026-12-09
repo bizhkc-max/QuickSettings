@@ -700,7 +700,7 @@ grid.addEventListener("click",e=>{
   const mb=e.target.closest("[data-m]");
   if(locked(c)){const pn=PERMS.find(p=>p[0]===c.perm)[1];toast(`${c.name} needs "${pn}".`,{label:"Allow",fn:()=>{S.perm[c.perm]=true;save();render();toast(`${pn} allowed (simulated).`)}});return}
   if(c.kind==="s")return;
-  if(c.kind==="m"){if(mb){const k=mb.dataset.m;if(NATIVE){nat("act","media_"+k,true)}if(k==="play")playing=!playing;else track=(track+(k==="next"?1:2))%3;render()}else toast(NATIVE?"Use the buttons to control playback.":"Opens your music app.");return}
+  if(c.kind==="m"){if(mb){const k=mb.dataset.m;if(NATIVE){nat("act","media_"+k,true)}if(k==="play")playing=!playing;else track=(track+(k==="next"?1:2))%3;render()}else if(NATIVE&&nm&&!nm.access)nat("act","media",true);else toast(NATIVE?"Use the buttons to control playback.":"Opens your music app.");return}
   if(c.kind==="a"){if(NATIVE){if(!nat("act",c.id,true))toast(c.name+" is not wired up yet.")}else toast(c.name+" opens here.");return}
   if(NATIVE&&c.id!=="torch"){if(!nat("act",c.id,true))toast(c.name+" is not wired up yet.");return}
   S.tog[c.id]=S.tog[c.id]?0:1;if(!S.tog[c.id])delete S.tog[c.id];if(NATIVE)nat("act",c.id,!!S.tog[c.id]);save();
