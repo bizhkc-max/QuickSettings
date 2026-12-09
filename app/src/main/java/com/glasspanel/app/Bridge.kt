@@ -8,6 +8,9 @@ import android.content.Intent
 import android.content.res.Configuration
 import android.location.LocationManager
 import android.media.AudioManager
+import android.media.MediaMetadata
+import android.media.session.MediaSessionManager
+import android.media.session.PlaybackState
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -123,6 +126,23 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
         return JSONObject().put("on", on).put("volume", vol).put("brightness", br).toString()
     }
 
+    @JavascriptInterface
+    fun getMedia(): String {
+        val o = JSONObject().put("title", "").put("artist", "").put("playing", false).put("access", false)
+        try {
+            val m = ctx.getSystemService(Context.MEDIA_SESSION_SERVICE) as MediaSessionManager
+            val list = m.getActiveSessions(ComponentName(ctx, MediaListener::class.java))
+            o.put("access", true)
+            val c = list.firstOrNull { it.playbackState?.state == PlaybackState.STATE_PLAYING } ?: list.firstOrNull()
+            if (c != null) {
+                o.put("title", c.metadata?.getString(MediaMetadata.METADATA_KEY_TITLE) ?: "")
+                o.put("artist", c.metadata?.getString(MediaMetadata.METADATA_KEY_ARTIST) ?: "")
+                o.put("playing", c.playbackState?.state == PlaybackState.STATE_PLAYING)
+            }
+        } catch (_: Exception) { }
+        return o.toString()
+    }
+
     // ---------- sliders ----------
     @JavascriptInterface
     fun setValue(id: String, v: Int) {
@@ -176,6 +196,7 @@ class Bridge(private val ctx: Context, private val onClose: () -> Unit) {
                 else closeThen(500) { s.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT) }
             }
             "media_play" -> media(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+            "media" -> start(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
             "media_next" -> media(KeyEvent.KEYCODE_MEDIA_NEXT)
             "media_prev" -> media(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
             else -> if (!launch(id)) toast("Could not open that on this phone.")

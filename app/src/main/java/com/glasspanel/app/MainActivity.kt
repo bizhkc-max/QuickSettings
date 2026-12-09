@@ -49,6 +49,10 @@ class MainActivity : Activity() {
             if (Build.VERSION.SDK_INT >= 31) p.add(Manifest.permission.BLUETOOTH_CONNECT)
             if (p.isNotEmpty()) requestPermissions(p.toTypedArray(), 1)
         })
+        col.addView(btn("6. Notification access (shows the song on the media card)") { go(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS)) })
+        col.addView(btn("7. Allow Location and Phone (optional)") {
+            requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_PHONE_STATE), 2)
+        })
         col.addView(btn("Open the panel now") { startActivity(Intent(this, PanelActivity::class.java)) })
 
         col.addView(head("Banking and payment apps"))
@@ -78,7 +82,8 @@ class MainActivity : Activity() {
         val acc = (Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: "").contains(packageName)
         val wr = Settings.System.canWrite(this)
         val dnd = (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).isNotificationPolicyAccessGranted
+        val nl = (Settings.Secure.getString(contentResolver, "enabled_notification_listeners") ?: "").contains(packageName)
         fun m(v: Boolean) = if (v) "on" else "not yet"
-        status.text = "Accessibility: ${m(acc)}\nModify system settings: ${m(wr)}\nDo not disturb access: ${m(dnd)}"
+        status.text = "Accessibility: ${m(acc)}\nModify system settings: ${m(wr)}\nDo not disturb access: ${m(dnd)}\nNotification access: ${m(nl)}"
     }
 }

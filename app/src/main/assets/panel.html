@@ -545,7 +545,7 @@ function tileHTML(it,c){
   const on=!!S.tog[c.id],showTxt=it.w>=2||it.h>=2;
   const sub=c.kind==="t"?(on?c.on:c.off):(c.id==="steps"?"4,820 (sample)":"");
   if(c.kind==="s"){const v=S.val[c.id];return `<div class="fill" style="${it.h>it.w?"height":"width"}:${v}%"></div><span class="sic">${svg(c.icon)}</span>`}
-  if(c.kind==="m"){const tr=TRACKS[track],ctl=`<div class="mc"><button data-m="prev" aria-label="Previous">${svg("prev")}</button><button class="pp" data-m="play" aria-label="Play or pause">${svg(playing?"pause":"play")}</button><button data-m="next" aria-label="Next">${svg("next")}</button></div>`;
+  if(c.kind==="m"){const pl=NATIVE&&nm?!!nm.playing:playing,tr=NATIVE&&nm?[nm.title||(nm.access?"Nothing playing":"Allow notification access"),nm.artist||""]:TRACKS[track],ctl=`<div class="mc"><button data-m="prev" aria-label="Previous">${svg("prev")}</button><button class="pp" data-m="play" aria-label="Play or pause">${svg(pl?"pause":"play")}</button><button data-m="next" aria-label="Next">${svg("next")}</button></div>`;
     if(it.h>=2)return `<div class="art">${svg("music")}</div><div class="mt"><b>${tr[0]}</b><i>${tr[1]}</i></div><div class="mprog"><i></i></div>${ctl}`;
     return `<div class="art">${svg("music")}</div><div class="mt"><b>${tr[0]}</b><i>${tr[1]}</i></div>${ctl}`}
   return `<span class="badge">${svg(c.icon)}</span>`+(showTxt?`<span class="txt"><b>${c.name}</b>${sub?`<i>${sub}</i>`:""}</span>`:"");
@@ -837,9 +837,12 @@ function buildPerm(){
 }
 
 /* ---------- boot ---------- */
-function refresh(){if(!NATIVE||edit)return;try{const st=JSON.parse(AndroidBridge.getState());S.val.volume=st.volume;S.val.brightness=st.brightness;S.tog=Object.fromEntries((st.on||[]).map(x=>[x,1]));render()}catch(e){}}
+let nm=null,lastSt="";
+function readMedia(){try{nm=JSON.parse(AndroidBridge.getMedia())}catch(e){nm=null}}
+function refresh(){if(!NATIVE||edit)return;try{const st=JSON.parse(AndroidBridge.getState());readMedia();const key=JSON.stringify([st,nm]);if(key===lastSt)return;lastSt=key;S.val.volume=st.volume;S.val.brightness=st.brightness;S.tog=Object.fromEntries((st.on||[]).map(x=>[x,1]));render()}catch(e){}}
+setInterval(()=>{if(NATIVE&&open)refresh()},2500);
 window.refreshState=refresh;
-if(NATIVE){try{const st=JSON.parse(AndroidBridge.getState());S.val.volume=st.volume;S.val.brightness=st.brightness;S.tog=Object.fromEntries((st.on||[]).map(x=>[x,1]));Object.keys(S.perm).forEach(k=>S.perm[k]=true)}catch(e){}}
+if(NATIVE){readMedia();try{const st=JSON.parse(AndroidBridge.getState());S.val.volume=st.volume;S.val.brightness=st.brightness;S.tog=Object.fromEntries((st.on||[]).map(x=>[x,1]));Object.keys(S.perm).forEach(k=>S.perm[k]=true)}catch(e){}}
 prefs();
 new ResizeObserver(()=>{if(grid.clientWidth){dotsVis();metrics();if(!open)setY(-H(),false)}}).observe(grid);
 render();panel.inert=true;setY(-H(),false);$("#hinttxt").textContent=hintTxt();
