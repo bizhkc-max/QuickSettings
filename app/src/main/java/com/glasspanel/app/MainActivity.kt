@@ -55,6 +55,7 @@ class MainActivity : Activity() {
 
     override fun onCreate(b: Bundle?) {
         super.onCreate(b)
+        Guard.initOffDefaults(this)
         reg = font("Poppins-Regular.ttf", Typeface.DEFAULT)
         bold = font("Poppins-SemiBold.ttf", Typeface.DEFAULT_BOLD)
         window.statusBarColor = Color.TRANSPARENT
@@ -185,6 +186,11 @@ class MainActivity : Activity() {
             "Tap the button below, then tap While using the app and Allow.",
             "Allow") { requestPermissions(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.READ_PHONE_STATE), 2) }
 
+        head("Payment and bank apps", "These apps often refuse to open while any accessibility service is on.")
+        val ao = card()
+        switchRow(ao, "Switch accessibility off when they open", "Glass Panel turns itself off and shows a notification. Tap it later to turn it back on.", Guard.flag(this, "autooff", true)) { Guard.setFlag(this, "autooff", it) }
+        ao.addView(button("Choose apps (" + Guard.offSet(this).size + " ticked)", false) { startActivity(Intent(this, AppListActivity::class.java)) })
+        list.addView(ao)
         head("Banking and payment apps", "The gestures and panel switch off whenever one of these is in front.")
         val bk = card()
         bk.addView(tv("Common banking, UPI, wallet and trading apps are covered. Add more package names below, one per line.", 12.5f, 0xBBFFFFFF.toInt()))

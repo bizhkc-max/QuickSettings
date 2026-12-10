@@ -1,6 +1,12 @@
 package com.glasspanel.app
 
 import android.accessibilityservice.AccessibilityService
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Intent
+import android.provider.Settings
 import android.content.res.Configuration
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
@@ -33,6 +39,7 @@ class PanelService : AccessibilityService() {
         instance = this
         wm = getSystemService(WINDOW_SERVICE) as WindowManager
         TorchState.init(this)
+        try { (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).cancel(7) } catch (_: Exception) {}
         apply()
     }
 
@@ -47,6 +54,7 @@ class PanelService : AccessibilityService() {
         if (pkg == packageName || pkg == "com.android.systemui" || pkg in imePackages()) return
         fg = pkg
         fgPkg = pkg
+        if (Guard.flag(this, "autooff", true) && Guard.isOffApp(this, pkg)) { switchOff(pkg); return }
         apply()
     }
 
@@ -166,6 +174,26 @@ class PanelService : AccessibilityService() {
             }
             return super.dispatchKeyEvent(ev)
         }
+    }
+
+    /** A listed payment or bank app came to the front: switch both Glass Panel services off and leave a way back. */
+    private fun switchOff(pkg: String) {
+        Guard.diag(this, "auto-off: $pkg opened, accessibility switched off")
+        try {
+            val label = try { packageManager.getApplicationLabel(packageManager.getApplicationInfo(pkg, 0)).toString() } catch (_: Exception) { pkg }
+            val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            nm.createNotificationChannel(NotificationChannel("gp_off", "Accessibility switched off", NotificationManager.IMPORTANCE_LOW))
+            val pi = PendingIntent.getActivity(this, 1, Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
+                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+            nm.notify(7, Notification.Builder(this, "gp_off").setSmallIcon(R.drawable.ic_launcher)
+                .setContentTitle("Glass Panel is off while $label is open")
+                .setContentText("When you are done, tap here and turn Glass Panel back on.")
+                .setContentIntent(pi).setAutoCancel(true).build())
+        } catch (_: Exception) { }
+        hidePanel(); removeStrips()
+        try { ToggleService.instance?.disableSelf() } catch (_: Exception) {}
+        try { disableSelf() } catch (_: Exception) {}
+        instance = null
     }
 
     override fun onInterrupt() { hidePanel() }

@@ -41,6 +41,37 @@ object Guard {
     fun flag(c: Context, k: String, def: Boolean) = sp(c).getBoolean(k, def)
     fun setFlag(c: Context, k: String, v: Boolean) { sp(c).edit().putBoolean(k, v).apply() }
 
+    // ---- apps that make Glass Panel switch its accessibility services off ----
+    fun offSet(c: Context): MutableSet<String> =
+        (sp(c).getString("off", "") ?: "").split('\n').map { it.trim() }.filter { it.isNotEmpty() }.toMutableSet()
+
+    fun setOff(c: Context, pkg: String, on: Boolean) {
+        val s = offSet(c)
+        if (on) s.add(pkg) else s.remove(pkg)
+        sp(c).edit().putString("off", s.joinToString("\n")).apply()
+    }
+
+    fun isOffApp(c: Context, pkg: String?): Boolean = pkg != null && offSet(c).contains(pkg)
+
+    private val OFF_NAMES = listOf("hdfc", "super.money", "supermoney", "google pay", "gpay", "bhim", "paytm", "phonepe", "slice")
+    private val OFF_PKGS = listOf("paisa", "npci", "paytm", "phonepe", "hdfc", "money.super", "sliceit", "indwin.c3")
+
+    /** First run only: tick the payment apps that are installed. */
+    fun initOffDefaults(c: Context) {
+        if (sp(c).getBoolean("offinit", false)) return
+        try {
+            val pm = c.packageManager
+            val i = android.content.Intent(android.content.Intent.ACTION_MAIN).addCategory(android.content.Intent.CATEGORY_LAUNCHER)
+            val s = offSet(c)
+            for (ri in pm.queryIntentActivities(i, 0)) {
+                val pkg = ri.activityInfo.packageName
+                val label = ri.loadLabel(pm).toString().lowercase()
+                if (OFF_NAMES.any { label.contains(it) } || OFF_PKGS.any { pkg.lowercase().contains(it) }) s.add(pkg)
+            }
+            sp(c).edit().putString("off", s.joinToString("\n")).putBoolean("offinit", true).apply()
+        } catch (_: Exception) { }
+    }
+
     fun diag(c: Context, line: String) {
         val old = sp(c).getString("diag", "") ?: ""
         val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(java.util.Date())

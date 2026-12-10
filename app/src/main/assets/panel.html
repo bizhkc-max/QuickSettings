@@ -57,7 +57,7 @@ html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font-famil
 .native .info,.native .wall,.native .home,.native .hint,.native .edgeh,.native .sb,.native .scrim{display:none!important}
 .native .phone{width:100%;height:100%;border-radius:0;padding:0;box-shadow:none;background:transparent}
 .native .screen{border-radius:0;background:transparent}
-.native .panel{background:radial-gradient(130% 55% at 50% -8%,rgba(255,255,255,.20),rgba(255,255,255,0) 62%),linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 28%),rgba(3,6,8,max(var(--a),.9))!important;backdrop-filter:blur(calc(var(--blur) + 14px)) saturate(1.5);-webkit-backdrop-filter:blur(calc(var(--blur) + 14px)) saturate(1.5)}
+.native .panel{background:radial-gradient(130% 55% at 50% -8%,rgba(255,255,255,.20),rgba(255,255,255,0) 62%),linear-gradient(180deg,rgba(255,255,255,.08),rgba(255,255,255,0) 28%),rgba(3,6,8,max(var(--a),.95))!important;backdrop-filter:blur(calc(var(--blur) + 14px)) saturate(1.5);-webkit-backdrop-filter:blur(calc(var(--blur) + 14px)) saturate(1.5)}
 .native .tile{background:linear-gradient(160deg,rgba(255,255,255,.20),rgba(255,255,255,.04) 46%,rgba(0,0,0,.28));box-shadow:inset 0 1px 0 rgba(255,255,255,.42),inset 0 0 0 1px rgba(255,255,255,.10),inset 0 -10px 18px rgba(0,0,0,.28),0 10px 22px rgba(0,0,0,.34)}
 .native .grp{background:linear-gradient(160deg,rgba(255,255,255,.12),rgba(255,255,255,.02) 50%,rgba(0,0,0,.22));box-shadow:inset 0 1px 0 rgba(255,255,255,.3),inset 0 0 0 1px rgba(255,255,255,.08)}
 .scrim{position:absolute;inset:0;z-index:10;background:#000;opacity:0;pointer-events:none;transition:opacity .3s}
@@ -436,7 +436,7 @@ const CAT=Object.fromEntries(T.map(r=>[r[0],{id:r[0],name:r[1],icon:r[2],off:r[3
 const DEFSZ=id=>id==="brightness"||id==="volume"?[S.pref.cols,1]:id==="media"?[2,2]:[1,1];
 
 /* ---------- state ---------- */
-const KEY="qp-glass-v4";
+const KEY="qp-glass-v5";
 const ORDER=["sound","flight","wifi","bluetooth","data","mic","camera","location","torch","dolby","hotspot","recorder","modes","extradim","qr","nearby","eyecomfort","wificall","dark","dnd","powersave","dex","smartview","winlink","sync","powershare","amp","portrait","calldev","quickshare"];
 const ON=["sound","wifi","data","mic","camera","location","extradim","eyecomfort","dark","powersave"];
 const PERMS=[
@@ -453,7 +453,14 @@ const PERMS=[
 const clone=o=>JSON.parse(JSON.stringify(o));
 const P=(id,w=1,h=1,p=0)=>({id,w,h,p});
 const Q=(p,list)=>list.map(x=>typeof x==="string"?P(x,1,1,p):P(x[0],x[1]||1,x[2]||1,p));
+const G=(id,p,ids)=>({id,group:true,items:ids.map(i=>({id:i,w:1,h:1})),w:4,h:1,p});
 const PRESETS={
+ mine:{cols:4,row:72,tog:[],layout:[
+  G("grpA",0,["flight","torch","hotspot","qr"]),
+  ...Q(0,[["modes",2,1],["brightness",1,3],["volume",1,3],["mic",1,2],["camera",1,2],["recorder",2,1],["location",2,1]]),
+  G("grpB",0,["steps","gallery","lens","secure","extradim","search","chat","note"]),
+  ...Q(1,[["media",4,2],"sound","dark","dnd","nfc","sync","dolby","nearby","quickshare","powersave","portrait","eyecomfort","dex","smartview","winlink","powershare","amp"]),
+  ...Q(2,["wificall","calldev","musicshare","caption","soundnotif","transcribe","contrast","invert","aod","multi","onehand","privacy","selectspeak","remote","calc","alarm","songsearch","vpn","interp","work","storage","protect","enhance"])]},
  sliders:{cols:4,row:72,tog:["wifi","location","sound","dark","data"],layout:[
   ...Q(0,["wifi","bluetooth",["media",2,2],["location",2],["quickshare",2],["volume",1,3],["brightness",1,3],"flight","torch","qr","dnd"]),
   ...Q(1,[["hotspot",2],"sound","dark",["data",2],["privacy",2],["selectspeak",2],"mic","camera","dolby","recorder","modes","extradim","nearby","shot"]),
@@ -465,10 +472,10 @@ const PRESETS={
   ...Q(0,ORDER.slice(0,20)),
   ...Q(1,[...ORDER.slice(20),["brightness",4]])]}
 };
-const DEF=()=>{const p=PRESETS.sliders;return {layout:clone(p.layout),tog:Object.fromEntries(p.tog.map(i=>[i,1])),val:{brightness:55,volume:45},
- pref:{icon:26,row:p.row,alpha:30,blur:30,shape:"circle",accent:"#47ea78",cols:p.cols,mid:true,top:false,edge:true},
+const DEF=()=>{const p=PRESETS.mine;return {layout:clone(p.layout),tog:Object.fromEntries(p.tog.map(i=>[i,1])),val:{brightness:38,volume:45},
+ pref:{icon:26,row:p.row,alpha:95,blur:30,shape:"circle",accent:"#47ea78",cols:p.cols,mid:true,top:false,edge:true},
  perm:{access:true,notifacc:true,system:true,nearby:true,location:true,phone:true,cal:true,activity:true,notif:true}}};
-function applyPreset(k){const p=PRESETS[k];S.layout=clone(p.layout);S.tog=Object.fromEntries(p.tog.map(i=>[i,1]));S.pref.cols=p.cols;S.pref.row=p.row;sel=null;prefs();save();render();gotoPage(0,false)}
+function applyPreset(k){const p=PRESETS[k];S.layout=clone(p.layout);if(k==="mine"){S.pref.alpha=95;S.val.brightness=38}S.tog=Object.fromEntries(p.tog.map(i=>[i,1]));S.pref.cols=p.cols;S.pref.row=p.row;sel=null;prefs();save();render();gotoPage(0,false)}
 let S=load();
 function load(){const d=DEF();try{const j=JSON.parse(localStorage.getItem(KEY));if(j&&Array.isArray(j.layout)){if(j.layout.some(x=>x.p!==undefined)){d.layout=j.layout.filter(x=>x.group?Array.isArray(x.items):CAT[x.id]).map(x=>x.group?Object.assign(x,{items:x.items.filter(m=>CAT[m.id])}):x);d.tog=j.tog||d.tog}Object.assign(d.val,j.val||{});Object.assign(d.pref,j.pref||{});d.pref.cols=Math.min(4,d.pref.cols||4);if(d.pref.alpha===58){d.pref.alpha=30;d.pref.blur=30}Object.assign(d.perm,j.perm||{});}}catch(e){}return d}
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
@@ -785,14 +792,14 @@ function buildSet(){
   <div class="sec">Groups</div>
   <div class="row"><label>Transparent group box<small>Holds several round buttons under one glass background, like the middle block in One UI. Edit mode: select a button, then Put in group.</small></label><button class="chip" id="sGrp">Add a group</button></div>
   <div class="sec">Layout preset</div>
-  <div class="row"><span class="seg" id="sPre"><button data-p="sliders">Sliders + pills</button><button data-p="mint">Mint grid</button><button data-p="samsung">Samsung order</button></span></div>
+  <div class="row"><span class="seg" id="sPre"><button data-p="mine">My layout</button><button data-p="sliders">Sliders + pills</button><button data-p="mint">Mint grid</button><button data-p="samsung">Samsung order</button></span></div>
   <div class="sec">Icons and tiles</div>
   ${rng("rIcon","Icon size",10,46,p.icon," px")}
   ${rng("rRow","Tile size",40,m.maxRow,m.row," px")}
   <div class="row"><label>Columns</label><span class="seg" id="sCols"><button data-v="3" class="${p.cols===3?"on":""}">3</button><button data-v="4" class="${p.cols===4?"on":""}">4</button></span></div>
   <div class="row"><label>Single tile shape</label><span class="seg" id="sShape"><button data-v="circle" class="${p.shape==="circle"?"on":""}">Circle</button><button data-v="sq" class="${p.shape==="sq"?"on":""}">Rounded square</button></span></div>
   <div class="sec">Glass</div>
-  ${rng("rAlpha","Panel opacity",6,92,p.alpha,"%")}
+  ${rng("rAlpha","Panel opacity",6,98,p.alpha,"%")}
   ${rng("rBlur","Blur",0,44,p.blur," px")}
   <div class="row"><label>Active colour</label><span class="swatches" id="sAcc">${["#47ea78","#5cf2c0","#b6f25c","#7ad6ff"].map(c=>`<button class="sw-c ${p.accent===c?"on":""}" data-v="${c}" style="background:${c}" aria-label="Accent ${c}"></button>`).join("")}</span></div>
   <div class="row"><label for="hexTxt">Hex colour<small>Pick a colour or type a code like #47ea78.</small></label><span class="hexbox"><input type="color" id="hexPick" value="${p.accent}" aria-label="Colour picker"><input type="text" id="hexTxt" value="${p.accent}" maxlength="7" spellcheck="false" autocapitalize="off" autocomplete="off" aria-label="Hex colour code"></span></div>
@@ -818,7 +825,7 @@ function buildSet(){
   [["tMid","mid"],["tEdge","edge"],["tTop","top"]].forEach(([id,k])=>$("#"+id).addEventListener("change",ev=>{S.pref[k]=ev.target.checked;save()}));
   $("#sPre").onclick=e=>{const b=e.target.closest("button");if(!b)return;applyPreset(b.dataset.p);buildSet();toast("Layout preset applied.")};
   $("#bPerm").onclick=()=>{if(NATIVE)nat("openSetup");else showSheet("shPerm")};
-  $("#bReset").onclick=()=>{applyPreset("sliders");buildSet();toast("Layout reset.")};
+  $("#bReset").onclick=()=>{applyPreset("mine");buildSet();toast("Layout reset.")};
 }
 function pvRender(){
   const pv=$("#pv");if(!pv)return;pv.innerHTML="";

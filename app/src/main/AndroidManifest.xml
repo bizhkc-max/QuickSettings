@@ -54,6 +54,8 @@
             </intent-filter>
         </activity>
 
+        <activity android:name=".AppListActivity" android:exported="false" />
+
         <!-- The panel as a normal translucent screen. Needs no overlay and no accessibility service. -->
         <activity
             android:name=".PanelActivity"
